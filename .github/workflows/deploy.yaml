@@ -1,0 +1,45 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  
+  deploy:
+    env:
+      HELM_RELEASE: k3s-ui
+      NAMESPACE: k3s-ui
+      CHART: oci://registry-1.docker.io/johnwalker333/k3s-ui
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: 'latest'
+
+      - name: Set up helm
+        uses: azure/setup-helm@v4
+        with:
+          version: 'latest'
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.KUBECONFIG_B64 }}" | base64 --decode > $HOME/.kube/config
+          chmod 600 $HOME/.kube/config
+
+      - name: Deploy Helm chart to EKS
+        run: |
+          helm upgrade --install ${{ env.HELM_RELEASE }} ${{ env.CHART }} \
+            --namespace ${{ env.NAMESPACE }} --create-namespace \
+            -f values.yaml
+
+        
+  
